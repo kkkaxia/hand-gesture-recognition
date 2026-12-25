@@ -27,7 +27,7 @@ The network watches the video. The hand here is drawn from points found by Media
 |---|---:|---:|
 | **video network, one run** | **88.3%** | **83.4% to 92.6%** |
 | light network on 21 hand points, mean of 5 runs | 88.8% | 84.2% to 92.7% |
-| mean of the answers of these two networks | 91.1% | 86.7% to 94.5% |
+| mean of the answers of these two networks, first run of each | 91.1% | 86.7% to 94.5% |
 | guess from the length of the gesture | 27.6% | |
 | most common gesture | 24.1% | |
 | published: ResNet-50, C3D, ResNeXt-101 on video | 73.1%, 77.75%, 83.59% | |
@@ -37,9 +37,13 @@ The interval comes from drawing the 13 people again, not single gestures, becaus
 ResNet-18. It learned on 30 people, seven others chose the best epoch, and the test was opened once, with all the settings written down before.
 
 The [published numbers](https://gibranbenitez.github.io/IPN_Hand/Results) use the same official lists: 37 people to learn from and the same 13
-people and 1101 gestures in the test. The two best ones, 83.59% and 86.32%, lie inside the interval, so this is not a claim of a better result.
-The training was also different: those networks started from Jester, a set of gestures, and this one from Kinetics-400, a set of everyday
-actions. The paper does not say which 32 frames of a gesture it takes. Here they are spread over the whole gesture.
+people and 1101 gestures in the test. The two best ones, 83.59% and 86.32%, lie inside the interval above, and the tests differ, so this is
+not a claim of a better result. In the [public code of the authors](https://github.com/GibranBenitez/IPN-hand) the test takes 32 neighbouring
+frames from the middle of a gesture, about one second. Here 32 frames are spread over the whole gesture, and 95% of the test gestures are
+longer than 32 frames. The script there is for the network with optical flow, so for the other rows this is not certain. Those networks also started from Jester, a set of gestures,
+and this one from Kinetics-400, a set of everyday actions.
+
+It was decided before the test that the mean of the two networks is not the main result. With the other four runs on hand points it is 90.3% to 91.5%.
 
 <img src="docs/figures/people.png" alt="Accuracy for each of the 13 people, two dots per person: the video network from 73.8% to 96.5%, hand points from 67.9% to 99.1%" width="100%">
 
@@ -59,7 +63,8 @@ becomes a throw to the right in a mirror. To see what this costs, the same netwo
 <img src="docs/figures/mistakes.png" alt="Bars for three ways of changing training clips. Video network: 88.3%, 89.9% with a kept label, 77.1% with every frame changed on its own. Hand points: 88.8%, 88.1%, 87.9%" width="100%">
 
 - **Every frame on its own**, with the label kept as in the first version, costs the video network 11.2 points (95% interval 7.9 to 14.1,
-  one run of each variant).
+  one run of each variant). Both networks had 8 epochs and frozen first layers. The first version trained all the layers for 20 epochs, so
+  77.1% is not its accuracy, and the cost there could be different.
 - **The wrong label alone** makes no measurable difference for the video network: 1.6 points in favour of the mistake, which is within noise,
   also one run.
 - For hand points, with five runs of each variant, the wrong label costs 5.8 points on the throws to the sides (0.8 to 12.7). On all gestures
@@ -75,13 +80,13 @@ The costs are measured on the 1101 test gestures, the numbering of frames on rec
 
 | First version | Effect | Now |
 |---|---|---|
-| random changes drawn again for every frame | 77.1% instead of 88.3%, one run each | one draw per clip |
+| random changes drawn again for every frame | 77.1% instead of 88.3%, one run each, both in the new training | one draw per clip |
 | a mirrored throw keeps its label | within noise on video, 5.8 points on the side throws with hand points | left and right change places |
 | the best epoch chosen on the test people | the result is too optimistic for new people | chosen on 7 training people |
 | the list counts frames from 1, OpenCV from 0 | start one frame late in 418 of 421 gestures from 20 recordings | one is subtracted |
 | one way of counting frames for all recordings | 4 recordings count differently: 65 of 84 gestures cut 44 or 45 frames too early | read from the list of every recording |
 | pictures normalised for ImageNet | not measured | values of Kinetics-400 |
-| a missing frame passed to `cvtColor` as a wrong type | the preparation stops | the frame before it is used |
+| a frame that cannot be read goes to `cvtColor` as a wrong type | training stops while loading a clip | all frames of a gesture are in one file, checked before training |
 
 ## Run it
 
@@ -97,9 +102,11 @@ python -m gestures report
 on the hand points from `data/`. Neither needs the videos.
 
 The recordings and the trained weights are not in the repository. To train the video network, put the 5 GB of recordings from
-[IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) in `data/videos/`:
+[IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) in `data/videos/`
+and make a second environment, because MediaPipe brings its own OpenCV:
 
 ```bash
+python3 -m venv .venv-video && source .venv-video/bin/activate
 pip install -e ".[video]"
 python -m gestures prepare
 python -m gestures train --run clip --seed 0    # about 50 minutes on an Apple M5, continues after a break
@@ -144,7 +151,8 @@ Only the recognition is here. The first version is in the [history](https://gith
 was rewritten in December 2026.
 
 Data: [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) by G. Benitez-Garcia, J. Olivares-Mercado, G. Sanchez-Perez and K. Yanai, ICPR 2020,
-CC BY 4.0. Details are in [`data/README.md`](data/README.md).
+CC BY 4.0. The lists of gestures and the hand points in `data/` have the same license, the MIT license covers only the code. Details are in
+[`data/README.md`](data/README.md).
 
 Contact: [mail@kkkaxia.com](mailto:mail@kkkaxia.com), [LinkedIn](https://www.linkedin.com/in/kateryna-zinchuk-951a0134a)
 
