@@ -1,0 +1,12 @@
+{
+  "milliseconds": {
+    "video network, mps": 42.2124,
+    "video network, cpu": 251.4926,
+    "hand points in 32 frames, cpu": 230.7377,
+    "point network, cpu": 0.6454
+  },
+  "parameters": {
+    "video network": 33172941,
+    "point network": 330381
+  }
+}

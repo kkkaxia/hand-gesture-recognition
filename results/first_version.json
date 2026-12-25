@@ -1,0 +1,25 @@
+{
+  "opencv": "5.1.0",
+  "numbered by picture": {
+    "recordings": 4,
+    "gestures": 84,
+    "pictures late": {
+      "-45": 15,
+      "-44": 50,
+      "1": 15,
+      "242": 1,
+      "479": 1,
+      "484": 1,
+      "727": 1
+    }
+  },
+  "others": {
+    "recordings": 20,
+    "gestures": 421,
+    "pictures late": {
+      "1": 418,
+      "2": 2,
+      "3": 1
+    }
+  }
+}

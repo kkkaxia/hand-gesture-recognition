@@ -1,0 +1,64 @@
+{
+  "not confirmed": {
+    "recordings": 11,
+    "most_lost_frames": 11
+  },
+  "nothing lost": {
+    "recordings": 96,
+    "most_lost_frames": 0
+  },
+  "by time": {
+    "recordings": 89,
+    "most_lost_frames": 48
+  },
+  "by picture": {
+    "recordings": 4,
+    "most_lost_frames": 56
+  },
+  "not_confirmed_recordings": {
+    "1CM1_1_R_#217": {
+      "after_the_list": 133,
+      "lost": 4
+    },
+    "1CM1_1_R_#218": {
+      "after_the_list": 129,
+      "lost": 11
+    },
+    "1CM1_2_R_#221": {
+      "after_the_list": 28,
+      "lost": 1
+    },
+    "1CM1_2_R_#222": {
+      "after_the_list": 26,
+      "lost": 2
+    },
+    "1CM1_2_R_#223": {
+      "after_the_list": 24,
+      "lost": 0
+    },
+    "1CM1_2_R_#224": {
+      "after_the_list": 21,
+      "lost": 1
+    },
+    "1CM1_3_R_#227": {
+      "after_the_list": 17,
+      "lost": 0
+    },
+    "1CM1_3_R_#228": {
+      "after_the_list": 14,
+      "lost": 1
+    },
+    "1CM42_11_R_#207": {
+      "after_the_list": 6,
+      "lost": 0
+    },
+    "1CM42_13_R_#141": {
+      "after_the_list": 9,
+      "lost": 3
+    },
+    "1CM42_3_R_#195": {
+      "after_the_list": 46,
+      "lost": 3
+    }
+  }
+}
