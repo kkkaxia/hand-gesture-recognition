@@ -14,6 +14,9 @@ The videos come from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/), publ
 | `annotations/classIdx.txt` | codes of the gestures, `D0X` is the time between gestures | no |
 | `points.npz` | 21 hand points in 32 frames of every gesture, found with MediaPipe Hand Landmarker (Apache-2.0) | made here from the videos |
 
+The files in this folder are under CC BY 4.0, like the data set. The MIT license of the repository covers only the code.
+[`SHA256SUMS`](SHA256SUMS) has their checksums: `shasum -a 256 -c SHA256SUMS`.
+
 **The videos, their frames and faces are not in this repository.** They take 5 GB and can be downloaded from the page of the data set. Put
 the `.avi` files into `data/videos/`.
 

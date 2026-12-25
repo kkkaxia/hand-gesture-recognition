@@ -12,7 +12,7 @@ import numpy as np
 from . import annotations, metrics
 from .labels import CODES, INDEX
 
-PUBLISHED = {  # RGB and optical flow, 32 frames, https://gibranbenitez.github.io/IPN_Hand/Results
+PUBLISHED = {  # 32 frames, https://gibranbenitez.github.io/IPN_Hand/Results
     "ResNet-50, RGB": 0.7310,
     "C3D, RGB": 0.7775,
     "ResNeXt-101, RGB": 0.8359,
@@ -137,8 +137,9 @@ def summary(results: Path, splits: dict[str, list[annotations.Gesture]]) -> dict
     # The first run of every video network gives the main numbers, a later one only shows how much they move.
     repeats = {name: methods[name] for name in VIDEO}
     methods |= {name: runs[:1] for name, runs in repeats.items()}
-    methods["together"] = [together(*pair) for pair in zip(methods["clip"], methods["points"], strict=False)]
     first = methods["clip"][0]
+    means = [together(first, light) for light in methods["points"]]
+    methods["together"] = means[:1]
     recordings = load(results / "recordings.json")["not_confirmed_recordings"]
     most_common = np.bincount([g.label for g in splits["train"]]).argmax()
     return {
@@ -149,6 +150,7 @@ def summary(results: Path, splits: dict[str, list[annotations.Gesture]]) -> dict
         "published": PUBLISHED,
         "methods": {name: describe(runs) for name, runs in methods.items()},
         "repeats": {name: [float(run.correct.mean()) for run in runs] for name, runs in repeats.items()},
+        "together_with_every_run_of_hand_points": [float(run.correct.mean()) for run in means],
         "without_unconfirmed_recordings": unconfirmed(methods, recordings, {g.video for g in splits["test"]}),
         "differences": {f"{a} - {b}": compare(methods[a], methods[b]) for a, b in PAIRS},
         "differences_left_right": {f"{a} - {b}": compare(methods[a], methods[b], SIDES) for a, b in PAIRS[:4]},
@@ -165,7 +167,9 @@ def rounded(value, digits: int = 4):
 
 
 def save(path: Path, numbers: dict) -> None:
-    path.write_text(json.dumps(rounded(numbers), indent=2) + "\n", encoding="utf-8")
+    partial = path.with_suffix(".tmp")
+    partial.write_text(json.dumps(rounded(numbers), indent=2) + "\n", encoding="utf-8")
+    partial.replace(path)
 
 
 def load(path: Path) -> dict:

@@ -32,7 +32,8 @@ class Predictions:
 def save(path: Path, gestures: list[Gesture], runs: dict[str, np.ndarray]) -> None:
     """One row per run and gesture, so that every number can be counted again without the model."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as file:
+    partial = path.with_suffix(".tmp")
+    with partial.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["run", "clip", "person", "truth", "predicted", *CODES])
         for run, chances in runs.items():
@@ -40,6 +41,7 @@ def save(path: Path, gestures: list[Gesture], runs: dict[str, np.ndarray]) -> No
                 answer = CODES[int(row.argmax())]
                 shown = [f"{p:.3f}" for p in row]
                 writer.writerow([run, gesture.clip, gesture.person, CODES[gesture.label], answer, *shown])
+    partial.replace(path)
 
 
 def load(path: Path) -> dict[str, Predictions]:

@@ -1,12 +1,18 @@
 """The video part on small made-up clips, without the data set."""
 
+import hashlib
+import io
 import struct
+import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 cv2 = pytest.importorskip("cv2")
+
+from torchvision.models.video import R3D_18_Weights  # noqa: E402
 
 from gestures import clips, live, network, prepare, training  # noqa: E402
 from gestures.annotations import FRAMES, Gesture, frame_numbers  # noqa: E402
@@ -49,6 +55,55 @@ def lose_frames(source, target, lost):
 
 def number(frame):
     return round(float(frame.mean()) / 4)
+
+
+def test_missing_videos_are_reported_before_the_model_is_downloaded(video, tmp_path, monkeypatch):
+    def download(url):
+        raise AssertionError("nothing should be downloaded")
+
+    monkeypatch.setattr(prepare.urllib.request, "urlopen", download)
+    gestures = [Gesture("video", 0, 11, 42), Gesture("other", 0, 1, 40)]
+    with pytest.raises(SystemExit, match=r"1 of 2 videos are missing.*other\.avi.*data/README\.md"):
+        prepare.prepare(gestures, {"video": 60, "other": 60}, video.parent, tmp_path / "work")
+    assert not (tmp_path / "work").exists()
+
+
+def test_prepare_starts_without_the_work_folder(video, tmp_path, monkeypatch):
+    """The first command in a new clone: the folder for the model has to be made."""
+    model = b"model"
+    tasks = SimpleNamespace(
+        BaseOptions=lambda **given: given,
+        vision=SimpleNamespace(
+            HandLandmarkerOptions=lambda **given: given,
+            HandLandmarker=SimpleNamespace(create_from_options=lambda options: "model"),
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "mediapipe.tasks.python", tasks)
+    monkeypatch.setitem(sys.modules, "mediapipe.tasks", tasks)
+    monkeypatch.setitem(sys.modules, "mediapipe", tasks)
+    monkeypatch.setattr(prepare.urllib.request, "urlopen", lambda url: io.BytesIO(model))
+    monkeypatch.setattr(prepare, "LANDMARKER_SHA256", hashlib.sha256(model).hexdigest())
+    monkeypatch.setattr(prepare, "find_points", lambda model, frame: np.zeros((21, 2), np.float32))
+    gesture, work = Gesture("video", 0, 11, 42), tmp_path / "new" / "work"
+    assert prepare.prepare([gesture], {"video": 60}, video.parent, work) == 1
+    assert (work / "hand_landmarker.task").read_bytes() == model
+    assert clips.Clips(work, [gesture])[0][0].shape == (3, FRAMES, 112, 112)
+    assert prepare.prepare([gesture], {"video": 60}, tmp_path / "empty", work) == 0  # finished, videos not needed
+
+
+def test_training_without_clips_stops_with_one_sentence(tmp_path):
+    with pytest.raises(SystemExit, match=r"1 of 1 gestures .* are missing.*python -m gestures prepare"):
+        clips.Clips(tmp_path, [Gesture("video", 0, 11, 42)], "clip")
+
+
+def test_clips_are_normalised_like_the_training_data_of_the_pretrained_network():
+    wanted = R3D_18_Weights.KINETICS400_V1.transforms()
+    assert clips.MEAN.flatten().tolist() == pytest.approx(wanted.mean)
+    assert clips.STD.flatten().tolist() == pytest.approx(wanted.std)
+    grey = clips.to_input(torch.full((2, 3, 4, 4), 0.5))
+    expected = [(0.5 - mean) / std for mean, std in zip(wanted.mean, wanted.std, strict=True)]
+    assert grey.shape == (3, 2, 4, 4)
+    assert grey[:, 0, 0, 0].tolist() == pytest.approx(expected, abs=1e-5)
 
 
 def test_the_right_frames_are_read(video):
@@ -166,9 +221,9 @@ class Made(torch.utils.data.Dataset):
         return self.x[i], self.y[i]
 
 
-def make_run(folder):
+def make_run(folder, epochs=2):
     torch.manual_seed(0)
-    settings = training.Settings(epochs=2, batch=4, warmup=1)
+    settings = training.Settings(epochs=epochs, batch=4, warmup=1)
     return training.Run(folder, network.GestureNet(pretrained=False), settings, 0, torch.device("cpu"))
 
 
@@ -178,6 +233,21 @@ def test_a_training_step_changes_only_the_free_layers(tmp_path):
     run.step(Made(8), Made(4), np.arange(4), workers=0)
     changed = {k.split(".")[1] for k, v in run.model.state_dict().items() if not torch.equal(v, before[k])}
     assert changed == {"layer2", "layer3", "layer4", "fc"}
+
+
+@pytest.mark.parametrize("right", [(1, 3, 2), (3, 1, 2), (1, 2, 3), (2, 2, 1)])
+def test_weights_of_the_best_epoch_are_kept(tmp_path, monkeypatch, right):
+    """`right` says how many of the 4 validation clips are recognised after every epoch."""
+    run, truth, weights = make_run(tmp_path, epochs=3), np.zeros(4, int), []
+    answers = iter(np.eye(len(CODES))[[0] * n + [1] * (4 - n)] for n in right)
+    monkeypatch.setattr(training, "predict", lambda *given, **options: next(answers))
+    for _ in right:
+        run.step(Made(8), Made(4), truth, workers=0)
+        weights.append(run.model.state_dict()["body.fc.weight"].clone())
+    assert [row["validation_accuracy"] for row in run.history] == [n / 4 for n in right]
+    run.load_best()
+    best = right.index(max(right))
+    assert torch.equal(run.model.state_dict()["body.fc.weight"], weights[best])
 
 
 def test_an_interrupted_run_ends_with_the_same_numbers(tmp_path):

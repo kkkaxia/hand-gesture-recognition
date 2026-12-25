@@ -40,6 +40,7 @@ def write(summary: dict, recordings: dict) -> str:
         for (a, b), row in ((key.split(" - "), row) for key, row in summary["differences"].items())
     ]  # fmt: skip
     gestures = summary["test_gestures"]
+    others = summary["together_with_every_run_of_hand_points"]
     unsure = recordings["not_confirmed_recordings"]
     beyond = [row["after_the_list"] for row in unsure.values()]
     before, after = kept["rule_before_the_test"], kept["rule_after_the_test"]
@@ -73,6 +74,9 @@ depends on who is in the test, not on the random start of the training.
 
 The most common gesture is {percent(summary["most_common_gesture"])} of the test, and a guess made only from how
 long a gesture lasts is right in {percent(summary["length_only"])} of cases.
+
+The last row takes the first run of both networks. With the other runs of the network on hand points the mean of the
+two gives {percent(min(others))} to {percent(max(others))}.
 
 ## Runs of the video network
 

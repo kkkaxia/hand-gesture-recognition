@@ -25,6 +25,17 @@ LANDMARKER_URL = (
 LANDMARKER_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
 
 
+def require(files: list[Path], what: str, hint: str) -> None:
+    """Stop with one sentence, before any long work, when some of the files are not there."""
+    missing = [path for path in files if not path.exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} of {len(files)} {what} are missing, for example {missing[0]}. {hint}")
+
+
+def require_videos(videos: Path, names: list[str]) -> None:
+    require([videos / f"{name}.avi" for name in names], "videos", "Where to get them: data/README.md")
+
+
 def frame_times(video: Path) -> np.ndarray:
     """For every picture in the file, its place in the recording: 0, 1, 3, ... when picture 2 was lost."""
     capture = cv2.VideoCapture(str(video))
@@ -99,6 +110,7 @@ def landmarker(work: Path):
 
     path = work / "hand_landmarker.task"
     if not path.exists():
+        work.mkdir(parents=True, exist_ok=True)
         path.write_bytes(urllib.request.urlopen(LANDMARKER_URL).read())
     if hashlib.sha256(path.read_bytes()).hexdigest() != LANDMARKER_SHA256:
         raise ValueError(f"unexpected checksum: {path}")
@@ -122,21 +134,22 @@ def prepare(gestures: list[Gesture], last: dict[str, int], videos: Path, work: P
     by_video = defaultdict(list)
     for gesture in gestures:
         by_video[gesture.video].append(gesture)
-    model, done = None, 0
-    for video, items in sorted(by_video.items()):
-        out = work / "points" / f"{video}.npz"
-        if out.exists():
-            continue
-        model = model or landmarker(work)
+    left = [video for video in sorted(by_video) if not (work / "points" / f"{video}.npz").exists()]
+    if not left:
+        return 0
+    require_videos(videos, left)
+    model = landmarker(work)
+    for video in left:
+        items = by_video[video]
         numbers = {g.clip: frame_numbers(g) for g in items}
         frames = read_frames(videos / f"{video}.avi", {int(n) for ns in numbers.values() for n in ns}, last[video])
         points = {n: find_points(model, frame) for n, frame in frames.items()}
         for clip, ns in numbers.items():
             save_strip(work / "clips" / f"{clip}.jpg", [frames[n] for n in ns])
+        out = work / "points" / f"{video}.npz"  # written last: a video with this file is finished
         out.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(out, **{clip: np.stack([points[n] for n in ns]) for clip, ns in numbers.items()})
-        done += 1
-    return done
+    return len(left)
 
 
 def collect_points(work: Path, gestures: list[Gesture]) -> dict[str, np.ndarray]:

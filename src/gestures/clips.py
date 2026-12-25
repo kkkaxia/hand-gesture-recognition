@@ -11,7 +11,7 @@ from torchvision.transforms.v2 import functional as F
 
 from .annotations import Gesture
 from .labels import VARIANTS, mirrored
-from .prepare import load_strip
+from .prepare import load_strip, require
 
 CROP = 112
 # Statistics of Kinetics-400, on which the network was pretrained.
@@ -52,13 +52,18 @@ class Clips(Dataset):
     def __init__(self, work: Path, gestures: list[Gesture], variant: str | None = None, seed: int = 0) -> None:
         self.work, self.gestures, self.variant, self.seed = work, gestures, variant, seed
         self.epoch = 0
+        files = [self.path(gesture) for gesture in gestures]
+        require(files, "gestures cut out of the videos", "Run `python -m gestures prepare` first.")
+
+    def path(self, gesture: Gesture) -> Path:
+        return self.work / "clips" / f"{gesture.clip}.jpg"
 
     def __len__(self) -> int:
         return len(self.gestures)
 
     def __getitem__(self, i: int) -> tuple[torch.Tensor, int]:
         gesture = self.gestures[i]
-        strip = load_strip(self.work / "clips" / f"{gesture.clip}.jpg")
+        strip = load_strip(self.path(gesture))
         frames, label = torch.from_numpy(strip).permute(0, 3, 1, 2).float() / 255, gesture.label
         if self.variant is None:
             frames = F.center_crop(frames, [CROP, CROP])

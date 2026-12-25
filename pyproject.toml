@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["torch>=2.6", "torchvision>=0.21", "opencv-python-headless>=4.10"]
-# MediaPipe brings its own OpenCV, with windows for the camera view
+# Not together with `train`: MediaPipe brings its own OpenCV, with windows for the camera view
 video = ["torch>=2.6", "torchvision>=0.21", "mediapipe>=0.10.21"]
 dev = ["pytest>=8", "ruff>=0.9", "nbmake>=1.5", "ipykernel>=6"]
 

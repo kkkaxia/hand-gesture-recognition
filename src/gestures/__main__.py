@@ -66,13 +66,13 @@ def train(args, splits) -> None:
 
     from . import clips, network, training
 
+    data = clips.Clips(args.work, splits["train"], args.run, args.seed)
+    validation = clips.Clips(args.work, splits["validation"])
     torch.manual_seed(args.seed)
     settings = training.Settings()
     folder = args.work / "runs" / f"{args.run}_{args.seed}"
     run = training.Run(folder, network.GestureNet(), settings, args.seed, network.device())
     run.resume()
-    data = clips.Clips(args.work, splits["train"], args.run, args.seed)
-    validation = clips.Clips(args.work, splits["validation"])
     truth = np.array([g.label for g in splits["validation"]])
     left = settings.epochs - len(run.history)
     for _ in range(min(left, args.epochs or left)):
@@ -100,6 +100,21 @@ def train_points(args, splits) -> None:
         print(f"{folder.name}: {share:.4f} on validation", flush=True)
 
 
+def finished_runs(folder: Path, epochs: int, saved: list[str]) -> dict[str, list[dict]]:
+    """Histories of the runs that can be tested. Stops when a run that has saved answers is not among them."""
+    histories = {}
+    for weights in sorted(folder.glob("*/best.pt")):
+        name, path = weights.parent.name, weights.parent / "history.json"
+        history = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+        if history and (name.startswith("points") or len(history) >= epochs):
+            histories[name] = history
+        else:
+            print(name, "is not finished, skipped", flush=True)
+    if missing := sorted(set(saved) - set(histories)):
+        raise SystemExit(f"The saved answers stay as they were. Not trained in {folder}: {', '.join(missing)}")
+    return histories
+
+
 def test(args, splits) -> None:
     """The only place where the answers for the test people are counted."""
     import numpy as np
@@ -107,15 +122,11 @@ def test(args, splits) -> None:
 
     from . import clips, metrics, network, points, training
 
-    where, answers, histories = network.device(), {}, {}
-    packed = points.unpack(ROOT / "data" / "points.npz")
-    for weights in sorted((args.work / "runs").glob("*/best.pt")):
-        name = weights.parent.name
-        history = json.loads((weights.parent / "history.json").read_text(encoding="utf-8"))
-        if not name.startswith("points") and len(history) < training.Settings().epochs:
-            print(name, "is not finished, skipped", flush=True)
-            continue
-        state = torch.load(weights, map_location="cpu", weights_only=True)
+    saved = list(metrics.load(RESULTS / "test_predictions.csv"))
+    histories, answers = finished_runs(args.work / "runs", training.Settings().epochs, saved), {}
+    where, packed = network.device(), points.unpack(ROOT / "data" / "points.npz")
+    for name in histories:
+        state = torch.load(args.work / "runs" / name / "best.pt", map_location="cpu", weights_only=True)
         if name.startswith("points"):
             model = points.PointNet()
             model.load_state_dict(state)
@@ -124,7 +135,6 @@ def test(args, splits) -> None:
             model = network.GestureNet(pretrained=False)
             model.load_state_dict(state)
             answers[name] = training.predict(model.to(where), clips.Clips(args.work, splits["test"]), where)
-        histories[name] = history
         print(name, "done", flush=True)
     metrics.save(RESULTS / "test_predictions.csv", splits["test"], answers)
     report.save(RESULTS / "training.json", histories)
@@ -134,12 +144,14 @@ def record_replay(args, splits) -> None:
     import torch
 
     from . import network, replay
+    from .prepare import require
 
     path, where = RESULTS / "replay.json", network.device()
     names = args.clips or [item["clip"] for item in report.load(path)]
     by_name = {g.clip: g for g in splits["test"]}
-    model = network.GestureNet(pretrained=False)
     weights = args.work / "runs" / args.weights / "best.pt"
+    require([weights], "files with weights", "Run `python -m gestures train` first.")
+    model = network.GestureNet(pretrained=False)
     model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
     items = replay.record(model.to(where).eval(), args.work, [by_name[name] for name in names], where)
     path.write_text(json.dumps(items) + "\n", encoding="utf-8")

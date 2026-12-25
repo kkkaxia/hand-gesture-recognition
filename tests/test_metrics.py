@@ -5,10 +5,10 @@ from gestures import metrics
 
 
 def test_confusion_and_recall_on_a_table_counted_by_hand():
-    truth, answers = np.array([0, 0, 0, 1, 1, 2]), np.array([0, 0, 1, 1, 0, 2])
+    truth, answers = np.array([0, 0, 0, 1, 1, 2]), np.array([0, 1, 1, 1, 1, 2])
     table = metrics.confusion(truth, answers, 3)
-    assert table.tolist() == [[2, 1, 0], [1, 1, 0], [0, 0, 1]]
-    assert metrics.recall(table) == pytest.approx([2 / 3, 1 / 2, 1])
+    assert table.tolist() == [[1, 2, 0], [0, 2, 0], [0, 0, 1]]
+    assert metrics.recall(table) == pytest.approx([1 / 3, 1, 1])
 
 
 def test_interval_has_no_width_when_everybody_is_equal():

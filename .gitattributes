@@ -1,0 +1,2 @@
+# The checksums in data/SHA256SUMS are for these exact bytes
+data/annotations/*.txt -text

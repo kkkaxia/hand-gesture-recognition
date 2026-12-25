@@ -335,6 +335,13 @@
       0.7711
     ]
   },
+  "together_with_every_run_of_hand_points": [
+    0.911,
+    0.9028,
+    0.9083,
+    0.9146,
+    0.9083
+  ],
   "without_unconfirmed_recordings": {
     "rule_before_the_test": {
       "recordings_left_out": 6,

@@ -22,6 +22,9 @@ depends on who is in the test, not on the random start of the training.
 The most common gesture is 24.1% of the test, and a guess made only from how
 long a gesture lasts is right in 27.6% of cases.
 
+The last row takes the first run of both networks. With the other runs of the network on hand points the mean of the
+two gives 90.3% to 91.5%.
+
 ## Runs of the video network
 
 The first run gives every number on this page. The other runs, when there are any, have the same settings and another

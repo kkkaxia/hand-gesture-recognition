@@ -18,7 +18,7 @@ from .annotations import FRAMES
 from .clips import CROP, to_input
 from .labels import CODES, NAMES
 from .network import GestureNet, device
-from .prepare import HEIGHT, WIDTH
+from .prepare import HEIGHT, WIDTH, require
 from .training import autocast
 
 WINDOW = 64  # camera frames, about two seconds; half of the short gestures last less than that
@@ -44,6 +44,11 @@ def answer(model: torch.nn.Module, frames: list[np.ndarray], where: torch.device
 
 
 def watch(weights: Path, camera: int = 0) -> None:
+    require([weights], "files with weights", "Run `python -m gestures train` first.")
+    try:
+        cv2.namedWindow("gestures")
+    except cv2.error:
+        raise SystemExit("this OpenCV cannot open a window. Install only `.[video]` in a new environment.") from None
     where = device()
     model = GestureNet(pretrained=False)
     model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))

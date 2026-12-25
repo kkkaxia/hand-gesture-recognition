@@ -12,7 +12,7 @@ import torch
 
 from . import network, points
 from .annotations import VALIDATION_PEOPLE, Gesture, frame_numbers
-from .prepare import find_points, frame_times, landmarker, numbering, pictures_for, places, read_frames
+from .prepare import find_points, frame_times, landmarker, numbering, pictures_for, places, read_frames, require_videos
 from .training import autocast
 
 NUMBERED_BY_PICTURE = "1CM1_4_R"  # the lists of these four recordings count pictures, the other lists count time
@@ -52,6 +52,7 @@ def _milliseconds(work, repeats: int) -> float:
 @torch.inference_mode()
 def speed(videos: Path, work: Path, gesture: Gesture, last: int, repeats: int = 20) -> dict:
     """Median time of one answer, from 32 frames to probabilities. Reading the video is not counted."""
+    require_videos(videos, [gesture.video])
     result: dict = {"milliseconds": {}, "parameters": {}}
     clip = torch.zeros(1, 3, 32, 112, 112)
     for where in {torch.device("cpu"), network.device()}:
@@ -79,6 +80,7 @@ def speed(videos: Path, work: Path, gesture: Gesture, last: int, repeats: int = 
 
 def recordings(videos: Path, last: dict[str, int]) -> dict:
     """How every list numbers the frames, and how many frames the camera lost. The gestures are not looked at."""
+    require_videos(videos, sorted(last))
     kinds: dict[str, dict] = {}
     beyond = {}
     for video in sorted(last):
@@ -111,6 +113,7 @@ def seek_offset(video: Path, gestures: list[Gesture], last: int) -> list[int]:
 def first_version(videos: Path, gestures: list[Gesture], last: dict[str, int], others: int = 20) -> dict:
     """The start of gestures in the four recordings numbered by picture and in some of the others."""
     names = sorted({g.video for g in gestures})
+    require_videos(videos, names)
     by_picture = [v for v in names if v.startswith(NUMBERED_BY_PICTURE)]
     rest = [v for v in names if v not in by_picture]
     result: dict = {"opencv": cv2.__version__}

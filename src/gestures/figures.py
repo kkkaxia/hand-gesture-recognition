@@ -55,11 +55,14 @@ def confusion(path: Path, runs: list[metrics.Predictions]) -> None:
     ax.set_yticks(range(len(names)), names, color=kz.INK)
     ax.set(xlabel="answer of the network", ylabel="performed gesture")
     ax.spines[:].set_visible(False)
-    worst = max(((share[i, j], i, j) for i, j in np.ndindex(share.shape) if i != j))
+    wrong = [(i, j) for i, j in np.ndindex(share.shape) if i != j]
+    i, j = max(wrong, key=lambda cell: counts[cell])
+    a, b = max(wrong, key=lambda cell: share[cell])
     kz.title(
         ax,
-        f"Most often {names[worst[1]]} is taken for {names[worst[2]]}",
-        f"Answers for {len(runs[0].truth)} gestures of 13 new people, % of every row",
+        f"The most frequent mistake is {names[i]} taken for {names[j]}",
+        f"{counts[i, j]} of {counts[i].sum()} cases. By share: {names[a]} taken for {names[b]}, "
+        f"{counts[a, b]} of {counts[a].sum()}. Numbers are % of a row",
     )
     kz.save(fig, path)
 
@@ -89,9 +92,12 @@ def mistakes(path: Path, summary: dict) -> None:
             ax.spines[:].set_visible(False)
             ax.set_title(f"{NETWORKS[network]}, {subject}", loc="left", fontsize=12, color=kz.MUTED)
         row[0].set_yticks(range(len(METHOD_NAMES)), METHOD_NAMES.values(), color=kz.INK, fontsize=11)
+    repeats, light = len(summary["repeats"]["clip"]), len(summary["methods"]["points"]["runs"])
+    video = "One run" if repeats == 1 else "The first run"
+    note = f"{video} of every video network, mean of {light} runs of every light one"
     lost = summary["differences"]["clip - frame"]["points"]
     kz.heading(fig, f"Changing every frame on its own costs the video network {lost:.0f} points",
-               "Recognised gestures of 13 new people. One run of every video network, five of every light one",
+               f"Recognised gestures of 13 new people. {note}",
                x=0.0, y=0.96)  # fmt: skip
     kz.save(fig, path)
 
@@ -125,6 +131,6 @@ def draw_all(root: Path, splits: dict[str, list[Gesture]]) -> None:
     summary = report.load(root / "results" / "summary.json")
     runs = report.grouped(metrics.load(root / "results" / "test_predictions.csv"))
     gestures(out / "gestures.png", points.unpack(root / "data" / "points.npz"), splits)
-    confusion(out / "confusion.png", runs["clip"])
+    confusion(out / "confusion.png", runs["clip"][:1])  # the run that gives the main number
     mistakes(out / "mistakes.png", summary)
     people(out / "people.png", summary)
