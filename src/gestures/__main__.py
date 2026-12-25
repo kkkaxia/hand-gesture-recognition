@@ -149,8 +149,10 @@ def draw_gif() -> None:
     from . import points, replay, style
 
     style.use()
-    items = report.load(RESULTS / "replay.json")
-    replay.animate(ROOT / "docs" / "gestures.gif", points.unpack(ROOT / "data" / "points.npz"), items)
+    items, summary = report.load(RESULTS / "replay.json"), report.load(RESULTS / "summary.json")
+    share, count = summary["methods"]["clip"]["accuracy"], summary["test_gestures"]
+    note = f"the whole test: {100 * share:.1f}% of {count} gestures right"
+    replay.animate(ROOT / "docs" / "gestures.gif", points.unpack(ROOT / "data" / "points.npz"), items, note)
 
 
 def main() -> None:
@@ -204,10 +206,12 @@ def main() -> None:
     elif args.command == "gif":
         draw_gif()
     elif args.command == "report":
-        from . import figures
+        from . import figures, page
 
         numbers = report.summary(RESULTS, splits)
         report.save(RESULTS / "summary.json", numbers)
+        text = page.write(report.load(RESULTS / "summary.json"), report.load(RESULTS / "recordings.json"))
+        (RESULTS / "README.md").write_text(text, encoding="utf-8")
         figures.draw_all(ROOT, splits)
     elif args.command == "live":
         from .live import watch

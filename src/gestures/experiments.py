@@ -80,16 +80,16 @@ def speed(videos: Path, work: Path, gesture: Gesture, last: int, repeats: int = 
 def recordings(videos: Path, last: dict[str, int]) -> dict:
     """How every list numbers the frames, and how many frames the camera lost. The gestures are not looked at."""
     kinds: dict[str, dict] = {}
+    beyond = {}
     for video in sorted(last):
         times = frame_times(videos / f"{video}.avi")
         length = int(times[-1]) + 1
-        kinds.setdefault(numbering(len(times), length, last[video]), {})[video] = length - len(times)
+        kind = numbering(len(times), length, last[video])
+        kinds.setdefault(kind, {})[video] = length - len(times)
+        if kind == "not confirmed":
+            beyond[video] = {"after_the_list": length - last[video], "lost": length - len(times)}
     counts = {kind: {"recordings": len(lost), "most_lost_frames": max(lost.values())} for kind, lost in kinds.items()}
-    return {
-        **counts,
-        "not_confirmed": kinds.get("by time, not confirmed", {}),
-        "by_picture": kinds.get("by picture", {}),
-    }
+    return {**counts, "not_confirmed_recordings": beyond}
 
 
 def seek_offset(video: Path, gestures: list[Gesture], last: int) -> list[int]:

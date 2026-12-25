@@ -18,6 +18,7 @@ PUBLISHED = {  # RGB and optical flow, 32 frames, https://gibranbenitez.github.i
     "ResNeXt-101, RGB": 0.8359,
     "ResNeXt-101, RGB and optical flow": 0.8632,
 }
+VIDEO = ("clip", "label", "frame")
 SIDES = [INDEX["G05"], INDEX["G06"]]
 PAIRS = [  # what is compared with what, on the same gestures
     ("clip", "label"),
@@ -85,6 +86,32 @@ def without(runs: list[metrics.Predictions], recordings: set[str]) -> dict:
     return {"gestures": int(kept.sum()), "accuracy": float(scores.mean()), "interval": list(interval)}
 
 
+def by_recording(runs: list[metrics.Predictions], recordings: set[str]) -> dict[str, float]:
+    names = np.array([clip.rsplit("_", 1)[0] for clip in runs[0].clips])
+    return {video: float(score(runs)[names == video].mean()) for video in sorted(recordings)}
+
+
+def unconfirmed(methods: dict[str, list[metrics.Predictions]], recordings: dict[str, dict], test: set[str]) -> dict:
+    """Accuracy without the recordings whose numbering cannot be confirmed, by two rules.
+
+    The rule written down before the test took only recordings that also lost frames. After the test the low accuracy of
+    two recordings led to a closer look: a list can be made for a shorter file even when nothing was lost.
+    """
+    after = {video for video in recordings if video in test}
+    before = {video for video in after if recordings[video]["lost"]}
+    rules = {"rule_before_the_test": before, "rule_after_the_test": after}
+    return {
+        **{
+            rule: {
+                "recordings_left_out": len(chosen),
+                "methods": {name: without(runs, chosen) for name, runs in methods.items()},
+            }
+            for rule, chosen in rules.items()
+        },
+        "left_out": {name: by_recording(methods[name], after) for name in ("clip", "points")},
+    }
+
+
 def length_baseline(splits: dict[str, list[annotations.Gesture]], bins: int = 20) -> float:
     """Accuracy of a guess made only from how long the gesture lasts."""
     length = {name: np.array([g.length for g in items]) for name, items in splits.items()}
@@ -107,9 +134,12 @@ def mistakes(runs: list[metrics.Predictions], count: int = 6) -> list[dict]:
 
 def summary(results: Path, splits: dict[str, list[annotations.Gesture]]) -> dict:
     methods = grouped(metrics.load(results / "test_predictions.csv"))
+    # The first run of every video network gives the main numbers, a later one only shows how much they move.
+    repeats = {name: methods[name] for name in VIDEO}
+    methods |= {name: runs[:1] for name, runs in repeats.items()}
     methods["together"] = [together(*pair) for pair in zip(methods["clip"], methods["points"], strict=False)]
     first = methods["clip"][0]
-    unsure = set(load(results / "recordings.json")["not_confirmed"]) & {g.video for g in splits["test"]}
+    recordings = load(results / "recordings.json")["not_confirmed_recordings"]
     most_common = np.bincount([g.label for g in splits["train"]]).argmax()
     return {
         "test_gestures": len(first.truth),
@@ -118,10 +148,8 @@ def summary(results: Path, splits: dict[str, list[annotations.Gesture]]) -> dict
         "length_only": length_baseline(splits),
         "published": PUBLISHED,
         "methods": {name: describe(runs) for name, runs in methods.items()},
-        "without_unconfirmed_recordings": {
-            "recordings_left_out": len(unsure),
-            "methods": {name: without(runs, unsure) for name, runs in methods.items()},
-        },
+        "repeats": {name: [float(run.correct.mean()) for run in runs] for name, runs in repeats.items()},
+        "without_unconfirmed_recordings": unconfirmed(methods, recordings, {g.video for g in splits["test"]}),
         "differences": {f"{a} - {b}": compare(methods[a], methods[b]) for a, b in PAIRS},
         "differences_left_right": {f"{a} - {b}": compare(methods[a], methods[b], SIDES) for a, b in PAIRS[:4]},
         "most_frequent_mistakes": {name: mistakes(methods[name]) for name in ("clip", "points")},

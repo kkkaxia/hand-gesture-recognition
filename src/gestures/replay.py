@@ -44,7 +44,7 @@ def record(model, work: Path, gestures: list[Gesture], where) -> list[dict]:
     return result
 
 
-def page(xy: np.ndarray, item: dict, k: int) -> Image.Image:
+def page(xy: np.ndarray, item: dict, k: int, note: str) -> Image.Image:
     """One picture: the hand at frame k on the left, the three likeliest answers on the right."""
     performed, chances = item["performed"], np.array(item["chances"][k])
     finished = k == len(xy) - 1
@@ -70,17 +70,18 @@ def page(xy: np.ndarray, item: dict, k: int) -> Image.Image:
     if finished:
         good = CODES[int(chances.argmax())] == performed
         text, colour = ("right answer", kz.SERIES[0]) if good else ("wrong answer", kz.SERIES[1])
-        fig.text(0.5, 0.07, text, fontsize=15, fontweight="semibold", color=colour)
+        fig.text(0.5, 0.095, text, fontsize=15, fontweight="semibold", color=colour)
+    fig.text(0.5, 0.025, note, fontsize=10.5, color=kz.MUTED)
     canvas.draw()
     return Image.fromarray(np.asarray(canvas.buffer_rgba())[..., :3].copy())
 
 
-def animate(path: Path, clips: dict[str, np.ndarray], items: list[dict]) -> None:
+def animate(path: Path, clips: dict[str, np.ndarray], items: list[dict], note: str) -> None:
     """Starts with the finished first gesture, so that the file also makes sense as a still picture."""
     scenes = []
     for item in items:
         xy = points.fill_gaps(clips[item["clip"]])[0] * (points.ASPECT, 1)
-        scenes.append([page(xy, item, k) for k in range(len(xy))])
+        scenes.append([page(xy, item, k, note) for k in range(len(xy))])
     first = scenes[0]
     pages, times = [first[-1]], [HOLD_MS]
     for scene in scenes[1:]:

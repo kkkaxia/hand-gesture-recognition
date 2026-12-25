@@ -47,11 +47,11 @@ def numbering(pictures: int, length: int, last: int) -> str:
 
     `pictures` are in the file, `length` counts the lost ones too, `last` is the last number in the list.
     """
+    if last not in (pictures, length):
+        return "not confirmed"  # the list was made for a shorter version of the recording; read by time
     if pictures == length:
         return "nothing lost"
-    if last == pictures:
-        return "by picture"
-    return "by time" if last == length else "by time, not confirmed"
+    return "by picture" if last == pictures else "by time"
 
 
 def places(times: np.ndarray, last: int) -> np.ndarray:

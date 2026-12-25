@@ -74,6 +74,11 @@ def by_person(scores: np.ndarray, people: np.ndarray) -> dict[str, float]:
     return {person: float(scores[people == person].mean()) for person in np.unique(people).tolist()}
 
 
+def ranking(accuracy: dict[str, float]) -> list[str]:
+    """People from the best recognised to the worst. Their place in this list is their number in tables and figures."""
+    return sorted(accuracy, key=lambda person: (-accuracy[person], person))
+
+
 def person_interval(scores: np.ndarray, people: np.ndarray, seed: int = 0) -> tuple[float, float]:
     """95% interval of the mean score when whole people, not single clips, are drawn again.
 

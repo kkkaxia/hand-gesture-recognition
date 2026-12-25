@@ -77,10 +77,11 @@ def test_frames_are_found_by_time_in_a_video_with_lost_frames(video, tmp_path):
 
 
 def test_numbering_is_decided_from_the_recording_and_its_list():
-    assert prepare.numbering(pictures=100, length=100, last=90) == "nothing lost"
+    assert prepare.numbering(pictures=100, length=100, last=100) == "nothing lost"
     assert prepare.numbering(pictures=95, length=100, last=95) == "by picture"
     assert prepare.numbering(pictures=95, length=100, last=100) == "by time"
-    assert prepare.numbering(pictures=95, length=100, last=90) == "by time, not confirmed"
+    assert prepare.numbering(pictures=95, length=100, last=90) == "not confirmed"
+    assert prepare.numbering(pictures=100, length=100, last=90) == "not confirmed"
 
 
 def test_frames_are_counted_when_the_list_counts_pictures(video, tmp_path):

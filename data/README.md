@@ -22,3 +22,7 @@ the `.avi` files into `data/videos/`.
 Half of the recordings have fewer pictures than their length suggests, because the camera lost frames. The lists number the frames by time, so
 a lost frame keeps its number. The four recordings of one person, `1CM1_4_R_#229` to `#232`, are different: there the lists count the pictures
 in the file. The last number of the list shows which way was used, and `prepare` reads it from there.
+
+In 11 recordings the last number fits neither way: the list ends 6 to 133 frames before the end of the file. They are read by time, and
+[`results/README.md`](../results/README.md) gives the accuracy without them. `results/recordings.json` has the numbers, written by
+`python -m gestures check-recordings`.

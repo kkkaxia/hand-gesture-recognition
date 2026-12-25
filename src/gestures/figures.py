@@ -59,7 +59,7 @@ def confusion(path: Path, runs: list[metrics.Predictions]) -> None:
     kz.title(
         ax,
         f"Most often {names[worst[1]]} is taken for {names[worst[2]]}",
-        f"Answers for {len(runs[0].truth)} gestures of 13 new people, % of every row, mean of {len(runs)} runs",
+        f"Answers for {len(runs[0].truth)} gestures of 13 new people, % of every row",
     )
     kz.save(fig, path)
 
@@ -89,15 +89,16 @@ def mistakes(path: Path, summary: dict) -> None:
             ax.spines[:].set_visible(False)
             ax.set_title(f"{NETWORKS[network]}, {subject}", loc="left", fontsize=12, color=kz.MUTED)
         row[0].set_yticks(range(len(METHOD_NAMES)), METHOD_NAMES.values(), color=kz.INK, fontsize=11)
-    kz.heading(fig, "A mirrored throw to the left is a throw to the right",
-               "Share of recognised gestures of 13 new people. Only the changes of training clips differ",
+    lost = summary["differences"]["clip - frame"]["points"]
+    kz.heading(fig, f"Changing every frame on its own costs the video network {lost:.0f} points",
+               "Recognised gestures of 13 new people. One run of every video network, five of every light one",
                x=0.0, y=0.96)  # fmt: skip
     kz.save(fig, path)
 
 
 def people(path: Path, summary: dict) -> None:
     video, light = (summary["methods"][name]["people"] for name in ("clip", "points"))
-    order = sorted(video, key=video.get)
+    order = metrics.ranking(video)[::-1]
     fig, ax = plt.subplots(figsize=(10, 5.4))
     for y, person in enumerate(order):
         a, b = 100 * video[person], 100 * light[person]
@@ -124,6 +125,6 @@ def draw_all(root: Path, splits: dict[str, list[Gesture]]) -> None:
     summary = report.load(root / "results" / "summary.json")
     runs = report.grouped(metrics.load(root / "results" / "test_predictions.csv"))
     gestures(out / "gestures.png", points.unpack(root / "data" / "points.npz"), splits)
-    confusion(out / "confusion.png", runs[report.MAIN])
+    confusion(out / "confusion.png", runs["clip"])
     mistakes(out / "mistakes.png", summary)
     people(out / "people.png", summary)
